@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>商品管理 - 后台管理系统</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f0f2f5; }
+        .header { background: #001529; color: #fff; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; height: 56px; }
+        .header h2 { font-size: 18px; }
+        .header .nav a { color: #fff; text-decoration: none; margin-left: 24px; font-size: 14px; }
+        .header .nav a:hover { color: #1890ff; }
+        .header .user-info { color: #ffffffa6; font-size: 13px; }
+        .header .user-info a { color: #ff7875; text-decoration: none; margin-left: 12px; }
+        .container { max-width: 1200px; margin: 24px auto; padding: 0 24px; }
+        .toolbar { background: #fff; padding: 16px 24px; border-radius: 8px 8px 0 0; box-shadow: 0 1px 4px rgba(0,0,0,0.08); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+        .toolbar input, .toolbar select { padding: 8px 12px; border: 1px solid #d9d9d9; border-radius: 4px; font-size: 14px; }
+        .toolbar input:focus, .toolbar select:focus { outline: none; border-color: #1890ff; }
+        .btn { padding: 8px 16px; border: none; border-radius: 4px; font-size: 14px; cursor: pointer; }
+        .btn-primary { background: #1890ff; color: #fff; }
+        .btn-primary:hover { background: #40a9ff; }
+        .btn-danger { background: #ff4d4f; color: #fff; }
+        .btn-danger:hover { background: #ff7875; }
+        .btn-default { background: #fff; color: #333; border: 1px solid #d9d9d9; }
+        table { width: 100%; background: #fff; border-collapse: collapse; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+        th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid #f0f0f0; font-size: 14px; }
+        th { background: #fafafa; font-weight: 600; }
+        tr:hover td { background: #e6f7ff; }
+        .tag { display: inline-block; padding: 2px 8px; border-radius: 3px; font-size: 12px; }
+        .tag-on { background: #f6ffed; color: #52c41a; border: 1px solid #b7eb8f; }
+        .tag-off { background: #fff2f0; color: #ff4d4f; border: 1px solid #ffccc7; }
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.45); z-index: 1000; justify-content: center; align-items: center; }
+        .modal-overlay.active { display: flex; }
+        .modal { background: #fff; border-radius: 8px; padding: 24px; width: 500px; max-width: 90vw; }
+        .modal h3 { margin-bottom: 20px; }
+        .modal .form-group { margin-bottom: 16px; }
+        .modal .form-group label { display: block; margin-bottom: 4px; font-weight: 500; font-size: 14px; }
+        .modal .form-group input, .modal .form-group select, .modal .form-group textarea { width: 100%; padding: 8px 12px; border: 1px solid #d9d9d9; border-radius: 4px; font-size: 14px; }
+        .modal .form-group textarea { resize: vertical; }
+        .modal .form-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h2>后台管理系统</h2>
+        <div class="nav">
+            <a href="/dashboard">仪表盘</a>
+            <a href="/products" style="color:#1890ff;">商品管理</a>
+            {% if user.role == 'admin' %}
+            <a href="/users">用户管理</a>
+            {% endif %}
+        </div>
+        <div class="user-info">
+            {{ user.username }} ({{ '管理员' if user.role == 'admin' else '普通用户' }})
+            <a href="/logout">退出</a>
+        </div>
+    </div>
+    <div class="container">
+        <div class="toolbar">
+            <input type="text" id="search-input" placeholder="搜索商品名称或描述...">
+            <select id="category-select">
+                <option value="">全部分类</option>
+                <option value="电子产品">电子产品</option>
+                <option value="外设">外设</option>
+                <option value="图书">图书</option>
+                <option value="其他">其他</option>
+            </select>
+            <button class="btn btn-primary" id="search-btn">搜索</button>
+            {% if user.role == 'admin' %}
+            <button class="btn btn-primary" id="add-btn" style="margin-left:auto;">+ 新增商品</button>
+            {% endif %}
+        </div>
+        <table id="product-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>名称</th>
+                    <th>分类</th>
+                    <th>价格</th>
+                    <th>库存</th>
+                    <th>状态</th>
+                    {% if user.role == 'admin' %}
+                    <th>操作</th>
+                    {% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in products %}
+                <tr data-id="{{ p.id }}">
+                    <td>{{ p.id }}</td>
+                    <td class="td-name">{{ p.name }}</td>
+                    <td>{{ p.category }}</td>
+                    <td>¥{{ "%.2f"|format(p.price) }}</td>
+                    <td>{{ p.stock }}</td>
+                    <td><span class="tag {{ 'tag-on' if p.status == 'on' else 'tag-off' }}">{{ '上架' if p.status == 'on' else '下架' }}</span></td>
+                    {% if user.role == 'admin' %}
+                    <td>
+                        <button class="btn btn-default edit-btn" data-id="{{ p.id }}">编辑</button>
+                        <button class="btn btn-danger delete-btn" data-id="{{ p.id }}" data-name="{{ p.name }}">删除</button>
+                    </td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if user.role == 'admin' %}
+    <!-- 新增/编辑弹窗 -->
+    <div class="modal-overlay" id="product-modal">
+        <div class="modal">
+            <h3 id="modal-title">新增商品</h3>
+            <form id="product-form">
+                <input type="hidden" id="product-id" value="">
+                <div class="form-group">
+                    <label for="prod-name">商品名称 *</label>
+                    <input type="text" id="prod-name" required placeholder="请输入商品名称">
+                </div>
+                <div class="form-group">
+                    <label for="prod-category">分类</label>
+                    <select id="prod-category">
+                        <option value="">请选择分类</option>
+                        <option value="电子产品">电子产品</option>
+                        <option value="外设">外设</option>
+                        <option value="图书">图书</option>
+                        <option value="其他">其他</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="prod-price">价格 *</label>
+                    <input type="number" id="prod-price" required min="0.01" step="0.01" placeholder="0.00">
+                </div>
+                <div class="form-group">
+                    <label for="prod-stock">库存</label>
+                    <input type="number" id="prod-stock" min="0" value="0">
+                </div>
+                <div class="form-group">
+                    <label for="prod-status">状态</label>
+                    <select id="prod-status">
+                        <option value="on">上架</option>
+                        <option value="off">下架</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="prod-desc">描述</label>
+                    <textarea id="prod-desc" rows="3" placeholder="商品描述（可选）"></textarea>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-default" id="cancel-btn">取消</button>
+                    <button type="submit" class="btn btn-primary" id="save-btn">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    <script>
+        // 搜索商品（简单刷新带参数）
+        document.getElementById('search-btn').addEventListener('click', function() {
+            var search = document.getElementById('search-input').value;
+            var cat = document.getElementById('category-select').value;
+            var params = new URLSearchParams();
+            if (search) params.set('search', search);
+            if (cat) params.set('category', cat);
+            window.location.search = params.toString();
+        });
+
+        {% if user.role == 'admin' %}
+        // 编辑按钮 — 填充弹窗
+        document.querySelectorAll('.edit-btn').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                var id = this.dataset.id;
+                var row = document.querySelector('tr[data-id="' + id + '"]');
+                document.getElementById('modal-title').textContent = '编辑商品';
+                document.getElementById('product-id').value = id;
+                document.getElementById('prod-name').value = row.querySelector('.td-name').textContent.trim();
+                // 需要通过 API 获取完整数据
+                fetch('/api/products/' + id)
+                    .then(function(r) { return r.json(); })
+                    .then(function(p) {
+                        document.getElementById('prod-category').value = p.category;
+                        document.getElementById('prod-price').value = p.price;
+                        document.getElementById('prod-stock').value = p.stock;
+                        document.getElementById('prod-status').value = p.status;
+                        document.getElementById('prod-desc').value = p.description || '';
+                        document.getElementById('product-modal').classList.add('active');
+                    });
+            });
+        });
+
+        // 删除按钮
+        document.querySelectorAll('.delete-btn').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                if (!confirm('确定删除商品「' + this.dataset.name + '」吗？')) return;
+                var id = this.dataset.id;
+                fetch('/api/products/' + id, { method: 'DELETE' })
+                    .then(function(r) {
+                        if (r.ok) { window.location.reload(); }
+                        else { alert('删除失败'); }
+                    });
+            });
+        });
+
+        // 新增按钮
+        document.getElementById('add-btn').addEventListener('click', function() {
+            document.getElementById('modal-title').textContent = '新增商品';
+            document.getElementById('product-id').value = '';
+            document.getElementById('product-form').reset();
+            document.getElementById('product-modal').classList.add('active');
+        });
+
+        // 取消
+        document.getElementById('cancel-btn').addEventListener('click', function() {
+            document.getElementById('product-modal').classList.remove('active');
+        });
+
+        // 保存
+        document.getElementById('product-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            var id = document.getElementById('product-id').value;
+            var data = {
+                name: document.getElementById('prod-name').value,
+                category: document.getElementById('prod-category').value,
+                price: parseFloat(document.getElementById('prod-price').value),
+                stock: parseInt(document.getElementById('prod-stock').value) || 0,
+                status: document.getElementById('prod-status').value,
+                description: document.getElementById('prod-desc').value
+            };
+            var url = id ? '/api/products/' + id : '/api/products';
+            var method = id ? 'PUT' : 'POST';
+            fetch(url, {
+                method: method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            }).then(function(r) {
+                if (r.ok) { window.location.reload(); }
+                else { r.json().then(function(e) { alert(JSON.stringify(e.detail)); }); }
+            });
+        });
+        {% endif %}
+    </script>
+</body>
+</html>
