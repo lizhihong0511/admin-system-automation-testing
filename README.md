@@ -1,5 +1,7 @@
 # 后台管理系统 — 自动化测试作品集
 
+[![Run Tests](https://github.com/lizhihong0511/admin-system-automation-testing/actions/workflows/test.yml/badge.svg)](https://github.com/lizhihong0511/admin-system-automation-testing/actions/workflows/test.yml)
+
 一个完整的 **Web 后台管理系统** + **全链路自动化测试** 项目，用于展示软件测试工程能力。
 
 ## 项目概览
